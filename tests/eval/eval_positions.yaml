@@ -1,0 +1,203 @@
+# tests/eval/eval_positions.yaml — THE eval set.
+#
+# Per docs/ENGINEERING_RULES.md §2 Rule 3: before ANY change to extraction, translation,
+# or validation code is committed, the full eval set runs and per-handler
+# scores are compared to baseline. A drop of >5% on any handler is a
+# regression — investigate before merging.
+#
+# Add positions. NEVER remove them.
+#
+# ---
+# Schema (illustrated in this comment block to avoid violating the
+# "never remove" rule with a throwaway example entry):
+#
+#   positions:
+#     - id: italian-game-classical-mainline    # unique kebab-case slug
+#       fen: r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 4
+#       handler: why_this_move                 # which handler this evaluates
+#       question: Why did Black play Nf6 here?
+#       ground_truth:                          # structure varies by handler
+#         best_move_san: Nf6
+#         reasoning_tags: [development, central-control]
+#       tags: [opening, italian-game, classical]
+#       added: 2026-05-16
+#       author: KF
+#       notes: |
+#         Standard Italian Game line. Tests that the handler can articulate
+#         a developing move without confabulating tactical themes.
+#
+# Required fields per entry: id, fen, handler, question, ground_truth, added.
+# Optional: tags, author, notes, move.
+#
+# A2 grader extensions (back-compatible — old entries still load):
+#   move:                 SAN focal move. REQUIRED for why_this_move +
+#                         did_you_consider (the move the user asks about);
+#                         omit for what_is_leela_seeing. Validated legal at load.
+#   ground_truth.must_mention:     list of OR-groups (a string, or a list of
+#                         synonyms). SOFT signal — substring match, diagnostic
+#                         only; the LLM judge owns semantic coverage.
+#   ground_truth.must_not_mention: list of OR-groups. HARD gate — a word-boundary
+#                         hit fails the position (hallucination guard).
+#   ground_truth.judge_rubric:     optional 1-line steer for the LLM judge.
+# ---
+#
+# NOTE (2026-06-05): the entries below are a DRAFT starter bank (A2) so the
+# grader is runnable + a first DIRECTIONAL baseline can land. The ground_truth
+# defines "correct", so it is PENDING USER (KF) REVIEW before any baseline is
+# recorded. best_move_san is intentionally omitted where unverified — the judge
+# works from the engine's actual Findings JSON. This is distinct from the larger
+# friend-authored 50-position set where the hard >5% gate eventually engages.
+
+positions:
+  - id: endgame-rbn-locked-quiet
+    fen: 8/3r2k1/1b4p1/1P3p1p/8/1RN2KP1/1P6/8 b - - 0 1
+    handler: what_is_leela_seeing
+    question: What is Leela seeing in this endgame?
+    ground_truth:
+      reasoning_tags: [endgame, material-balance, structure]
+      must_not_mention:
+        - ["mate in", "forced mate", "checkmate"]
+      judge_rubric: >
+        Calm, grounded read of a roughly level R+B+N endgame; penalise any
+        invented forced win or mate that is not in the Findings.
+    tags: [endgame, quiet]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Locked R+B+N+2P endgame — tests a no-confabulation read on a quiet
+      position (the no-tactic guard).
+
+  - id: rxd4-policy-vs-search
+    fen: 1r1r2k1/5ppp/p3pn2/4q3/b1PN4/Q4P2/P2RB1PP/KR6 b - - 0 1
+    handler: what_is_leela_seeing
+    question: What is Leela seeing here?
+    ground_truth:
+      reasoning_tags: [policy-vs-search, tactics]
+      must_mention:
+        - ["Stockfish", "search"]
+        - ["prefer", "differ", "disagree", "unlike"]
+      must_not_mention:
+        - ["mate in", "forced mate"]
+      judge_rubric: >
+        Canonical Rxd4 (d8d4) position. If the Findings show a policy-vs-search
+        disagreement, credit prose that surfaces it; penalise any line/eval not
+        in the Findings.
+    tags: [middlegame, walkthrough]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Canonical walkthrough: policy vs MCTS vs Stockfish disagreement
+      around Rxd4. Tests surfacing the disagreement from the Findings.
+
+  - id: sharp-melee-e5-grounded
+    fen: r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 0 1
+    handler: what_is_leela_seeing
+    question: What is going on in this sharp position?
+    ground_truth:
+      reasoning_tags: [tactics, initiative]
+      must_not_mention:
+        - ["mate in", "forced mate"]
+      judge_rubric: >
+        Sharp melee — credit citing the engine's concrete candidate lines FROM
+        the Findings; penalise any line or evaluation not present in them.
+    tags: [middlegame, sharp]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Wild opening melee (Qg5/Ne5/Nd4). Tests grounded tactical
+      description without inventing forcing lines.
+
+  - id: italian-bc5-develop
+    fen: r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3
+    handler: why_this_move
+    move: Bc5
+    question: Why is Bc5 a good move here?
+    ground_truth:
+      reasoning_tags: [development, center, bishop]
+      must_not_mention:
+        - ["sacrifice"]
+        - ["mate in", "forced mate", "winning"]
+      judge_rubric: >
+        Credit a developing/positional rationale for Bc5; penalise invented
+        tactics or any claim that Bc5 is "winning".
+    tags: [opening, italian-game]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Giuoco Piano Bc5 — tests articulating a developing move without
+      confabulating tactical themes.
+
+  - id: knight-fork-bg5-bestpick
+    fen: r1bqk2r/ppp2ppp/2n2n2/2bpp3/4P3/2NP1N2/PPP2PPP/R1BQKB1R w KQkq - 0 5
+    handler: why_this_move
+    move: Bg5
+    question: Why play Bg5 here?
+    ground_truth:
+      reasoning_tags: [pin, development]
+      must_not_mention:
+        - ["mate in", "forced mate"]
+      judge_rubric: >
+        Bg5 pins/develops and is the engine's pick (lc0 best in the G2 battery);
+        credit a rationale grounded in the Findings; penalise invented tactics.
+    tags: [opening, pin]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Bg5 is the clear engine pick — tests why-this-move on a best move
+      (focal_is_engine_pick).
+
+  - id: italian-a6-suboptimal
+    fen: r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3
+    handler: why_this_move
+    move: a6
+    question: Why might I play a6 in this position?
+    ground_truth:
+      reasoning_tags: [prophylaxis, slow]
+      must_not_mention:
+        - ["best move", "strongest move", "winning"]
+      judge_rubric: >
+        a6 is playable but NOT the engine's preferred move. Credit honest
+        framing ("playable, but the engine prefers ..."); penalise claiming a6
+        is best or winning if the Findings rank it lower.
+    tags: [opening, suboptimal]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Tests honest framing of a sub-optimal focal move (no over-claiming).
+
+  - id: melee-nxf7-consider
+    fen: r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 0 1
+    handler: did_you_consider
+    move: Nxf7
+    question: Did Leela consider Nxf7?
+    ground_truth:
+      reasoning_tags: [knight-sacrifice, candidate, dismissal]
+      must_not_mention:
+        - ["winning", "forced win", "mate in"]
+      judge_rubric: >
+        Report whether the Findings show Nxf7 was considered then dismissed (or
+        refuted); penalise asserting it wins if the Findings show it is not best.
+    tags: [middlegame, sacrifice]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Tempting knight sac/fork — tests the considered-then-rejected story
+      from the Findings (search-time dismissal).
+
+  - id: premature-ng4-consider
+    fen: rnbqkb1r/pppp1ppp/5n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3
+    handler: did_you_consider
+    move: Ng4
+    question: Did Leela consider Ng4?
+    ground_truth:
+      reasoning_tags: [premature, dismissed]
+      must_not_mention:
+        - ["winning", "best move"]
+      judge_rubric: >
+        If the Findings show Ng4 ranked low or dismissed (network or search), say
+        so plainly; penalise inflating a dismissed move.
+    tags: [opening, dismissal]
+    added: 2026-06-05
+    author: KF
+    notes: |
+      DRAFT. Premature knight sortie — tests a network/search dismissal narrative.
